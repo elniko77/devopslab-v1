@@ -6,14 +6,16 @@ on:
 
 jobs:
   build:
-    runs-on: docker
+    runs-on: docker2
     steps:
       - uses: actions/checkout@v3
+      - run: apt update && apt --quiet install --yes -qq docker.io
+      - run: docker ps -a
       - name: Build Docker image
-        run: docker build -t registry:5000/demo-app:latest .
+        run: docker build -t 192.168.2.88:5000/demo-app:latest .
       - name: Push to local registry
-        run: docker push registry:5000/demo-app:latest
+        run: docker push 192.168.2.88:5000/demo-app:latest
       - name: Deploy
         run: |
           docker rm -f demo-app || true
-          docker run -d --name demo-app -p 8080:80 registry:5000/demo-app:latest
+          docker run -d --name demo-app -p 8480:80 192.168.2.88:5000/demo-app:latest
