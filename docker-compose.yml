@@ -1,0 +1,175 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: homelab_postgres
+    environment:
+      - POSTGRES_DB=forgejo
+      - POSTGRES_USER=forgejo
+      - POSTGRES_PASSWORD=forgejo_pass
+    volumes:
+      - ./postgres/data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:13
+    container_name: forgejo
+    environment:
+      - USER_UID=1000
+      - USER_GID=1000
+      - FORGEJO__database__DB_TYPE=postgres
+      - FORGEJO__database__HOST=postgres:5432
+      - FORGEJO__database__NAME=forgejo
+      - FORGEJO__database__USER=forgejo
+      - FORGEJO__database__PASSWD=forgejo_pass
+      - FORGEJO__server__DOMAIN=forgejo.local
+      - FORGEJO__server__ROOT_URL=http://forgejo.local:3000/
+      - FORGEJO__server__HTTP_PORT=3000
+      - FORGEJO__actions__ENABLED=true
+    ports:
+      - "3000:3000"
+      - "222:22"
+    volumes:
+      - ./forgejo/data:/data
+      - ./forgejo/config:/etc/gitea
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+#  runner:
+#    image: code.forgejo.org/forgejo/runner:11
+#    container_name: forgejo-runner
+#    depends_on:
+#      - forgejo
+#    environment:
+#      - RUNNER_TOKEN=LOCAL_DEVOPS_TOKEN
+#      - RUNNER_NAME=local-runner
+#    volumes:
+#      - ./runner/data:/data
+#      - /var/run/docker.sock:/var/run/docker.sock
+#    restart: unless-stopped
+    #entrypoint: ["/bin/sh","-c"]
+    #command: >
+#   entrypoint: >
+#      /bin/sh -c "
+#      if [ ! -f /data/config.yml ]; then
+#        forgejo forgejo-cli register --instance http://forgejo:3000  --token ${RUNNER_TOKEN}  --name ${RUNNER_NAME} --labels docker;
+#      fi 
+#      && forgejo-runner daemon --config /data/config.yml
+#      "
+
+  docker-in-docker:
+    image: docker:dind
+    container_name: 'docker_dind'
+    privileged: 'true'
+    ports:
+      - "2375:2375"
+    command: ['dockerd', '-H', 'tcp://0.0.0.0:2375', '--tls=false']
+    restart: 'unless-stopped'
+
+  runner:
+    image: 'data.forgejo.org/forgejo/runner:11'
+    links:
+      - docker-in-docker
+    depends_on:
+      docker-in-docker:
+        condition: service_started
+    container_name: 'runner'
+    environment:
+      DOCKER_HOST: tcp://192.168.2.88:2375
+    # User without root privileges, but with access to `./data`.
+    user: 1000:1000
+    volumes:
+      - ./data:/data
+#      - /var/run/docker.sock:/var/run/docker.sock
+    restart: 'unless-stopped'
+
+    # Comando para antes de configurarlo
+    #command: '/bin/sh -c "while : ; do sleep 1 ; done ;"'
+    # Comando para que quede corriendo después de configurarlo
+    command: '/bin/sh -c "sleep 5; forgejo-runner daemon"'
+
+
+
+  registry:
+    image: registry:2
+    container_name: registry
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./registry/data:/var/lib/registry
+    restart: unless-stopped
+
+  dokploy:
+    image: dokploy/dokploy:latest
+    container_name: dokploy
+    ports:
+      - "9090:3000"
+    environment:
+      - DOKPLOY_SECRET_KEY=supersecretkey
+    volumes:
+      - ./dokploy/data:/app/data
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+#  cadvisor:
+#    image: gcr.io/cadvisor/cadvisor
+#    container_name: cadvisor
+#    volumes:
+#      - /:/rootfs:ro
+#      - /var/run:/var/run:rw
+#      - /sys:/sys:ro
+#      - /var/lib/docker/:/var/lib/docker:ro
+#    ports:
+#      - "8082:8080"
+#    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: prometheus
+    ports:
+      - "9091:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:2.8.2
+    container_name: loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./configs/loki-config.yml:/etc/loki/config.yml:ro
+    command: -config.file=/etc/loki/config.yml
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:2.8.2
+    container_name: promtail
+    volumes:
+      - /var/log:/var/log:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+      - ./observability/promtail-config.yml:/etc/promtail/promtail-config.yml:ro
+    command: -config.file=/etc/promtail/promtail-config.yml
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    user: "1000"
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./observability/grafana:/var/lib/grafana
+    restart: unless-stopped
+
+  app:
+    build: ./app
+    container_name: demo-app
+    ports:
+      - "8083:80"
+    restart: unless-stopped
+
+#volumes:

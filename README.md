@@ -22,3 +22,39 @@ Servicios
 ```bash
 docker compose up -d
 ```
+
+
+###### Configurar y registrar el runner local
+```bash
+mkdir -p data/.cache
+chown -R 1001:1001 data
+chmod 775 data/.cache
+chmod g+s data/.cache
+
+
+docker compose exec -it runner /bin/sh
+forgejo-runner register
+```
+
+Take the service down again with docker-compose down and modify the command to:
+
+```text
+command: '/bin/sh -c "sleep 5; forgejo-runner daemon"'
+```
+
+
+##### Ejemplo para crear un repo
+```bash
+mkdir Prueba
+cd Prueba
+touch README.md
+git init
+git switch -c main
+git add README.md
+git commit -m "prueba"
+git remote add origin http://192.168.2.88:3000/nss/Prueba.git
+git push -u origin main
+```
+
+
+

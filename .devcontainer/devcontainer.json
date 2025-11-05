@@ -1,0 +1,18 @@
+{
+  "name": "DevOps Lab",
+  "dockerFile": "Dockerfile",
+  "context": "..",
+  "runServices": ["forgejo","runner","dokploy","registry","app","prometheus","grafana","loki"],
+  "postCreateCommand": "git config --global user.name 'DevOps User' && git config --global user.email 'user@local'",
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-azuretools.vscode-docker",
+        "ms-vscode-remote.remote-containers",
+        "formulahendry.code-runner",
+        "eamodio.gitlens"
+      ]
+    }
+  },
+  "remoteUser": "vscode"
+}

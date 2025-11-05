@@ -1,0 +1,7 @@
+.env
+**/.cache/
+postgres/data/
+forgejo/data
+dokploy/data/
+observability/grafana/*
+registry/data/*

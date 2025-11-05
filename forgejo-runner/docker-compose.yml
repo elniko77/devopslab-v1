@@ -1,0 +1,32 @@
+services:
+  docker-in-docker:
+    image: docker:dind
+    container_name: 'docker_dind'
+    hostname: docker
+    privileged: 'true'
+    ports: 
+      - "2375:2375"
+    environment:
+      DOCKER_HOST: docker-in-docker
+    command: ['dockerd', '-H', 'tcp://0.0.0.0:2375', '--tls=false', '--insecure-registry=192.168.2.88:5000']
+    restart: 'unless-stopped'
+
+  runner3:
+    image: 'data.forgejo.org/forgejo/runner:11'
+    links:
+      - docker-in-docker
+    depends_on:
+      docker-in-docker:
+        condition: service_started
+    container_name: 'runner3'
+    environment:
+      DOCKER_HOST: tcp://192.168.2.88:2375
+    # User without root privileges, but with access to `./data`.
+    user: 1000:1000
+    volumes:
+      - ./data:/data
+      - ./data/config.yml:/data/config.yml:ro
+    restart: 'unless-stopped'
+
+    command: '/bin/sh -c "sleep 5; forgejo-runner daemon -c /data/config.yml"'
+    #command: '/bin/sh -c "while : ; do sleep 1 ; done ;"'
